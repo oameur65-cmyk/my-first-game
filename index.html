@@ -35,6 +35,10 @@ footer{position:fixed;right:12px;bottom:calc(8px + env(safe-area-inset-bottom,0p
 footer a{color:inherit}
 footer svg{width:1.3em;height:1.3em;vertical-align:-.3em;margin-left:.2em}
 .note{font-size:.95rem;color:var(--ink-soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tab{padding:8px 14px;background:var(--card);border:1px solid var(--border);border-radius:999px;color:var(--ink);cursor:pointer}
+.tab:hover{background:var(--card-hover)}
+.tab.on{background:var(--ok);border-color:rgba(255,60,80,.8);color:#c4183a}
 .tablewrap{max-height:55vh;overflow:auto;border:1px solid var(--border);border-radius:10px;margin-bottom:24px}
 table{width:100%;border-collapse:collapse}
 th,td{padding:10px 12px;text-align:left}
@@ -75,22 +79,37 @@ function saveGame(status,lb){
     loadLeaderboard(lb);
   });
 }
+function renderLeaderboard(box,rows,filter){
+  box.innerHTML='';
+  box.appendChild(el('h2','','Leaderboard'));
+  var tabs=el('div','tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Filter by category');
+  ['All'].concat(DATA.map(function(c){return c.name})).forEach(function(name){
+    var b=el('button','tab'+(name===filter?' on':''),name);
+    b.setAttribute('aria-pressed',name===filter);
+    b.onclick=function(){renderLeaderboard(box,rows,name)};
+    tabs.appendChild(b);
+  });
+  box.appendChild(tabs);
+  var shown=rows.filter(function(r){return filter==='All'||r.g.category===filter});
+  if(!shown.length){box.appendChild(el('p','note','No games saved in this category yet.'));return}
+  var wrap=el('div','tablewrap'),t=el('table'),head=el('tr');
+  ['#','Player','Category','Score'].forEach(function(h){head.appendChild(el('th','',h))});
+  t.appendChild(head);
+  shown.forEach(function(r,i){
+    var tr=el('tr',r.id===state.lastId?'me':'');
+    [i+1,r.g.name,r.g.category,r.g.correct+'/'+r.g.total].forEach(function(v){tr.appendChild(el('td','',String(v)))});
+    t.appendChild(tr);
+  });
+  wrap.appendChild(t);box.appendChild(wrap);
+}
+function sortRows(rows){
+  return rows.sort(function(a,b){
+    return (b.g.correct/b.g.total)-(a.g.correct/a.g.total)||b.g.total-a.g.total||a.g.playedAt-b.g.playedAt;
+  });
+}
 function loadLeaderboard(box){
   GameDB.loadGames().then(function(list){
-    var rows=list.map(function(g){return {id:g.id,g:g}}).sort(function(a,b){
-      return (b.g.correct/b.g.total)-(a.g.correct/a.g.total)||b.g.total-a.g.total||a.g.playedAt-b.g.playedAt;
-    });
-    box.innerHTML='';
-    box.appendChild(el('h2','','Leaderboard'));
-    var wrap=el('div','tablewrap'),t=el('table'),head=el('tr');
-    ['#','Player','Category','Score'].forEach(function(h){head.appendChild(el('th','',h))});
-    t.appendChild(head);
-    rows.forEach(function(r,i){
-      var tr=el('tr',r.id===state.lastId?'me':'');
-      [i+1,r.g.name,r.g.category,r.g.correct+'/'+r.g.total].forEach(function(v){tr.appendChild(el('td','',String(v)))});
-      t.appendChild(tr);
-    });
-    wrap.appendChild(t);box.appendChild(wrap);
+    renderLeaderboard(box,sortRows(list.map(function(g){return {id:g.id,g:g}})),'All');
   }).catch(function(){});
 }
 
