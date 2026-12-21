@@ -28,6 +28,8 @@ var GameDB = (function () {
         category: rec.category,
         correct: rec.correct,
         total: rec.total,
+        points: rec.points,
+        maxPoints: rec.maxPoints,
         playedAt: rec.playedAt
       };
       return request("/games.json", "POST", summary).then(function (res) {
